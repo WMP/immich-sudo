@@ -25,7 +25,8 @@ the right to delete permanently.
 
 - The role gives the levels for each pair of operator and target. No entry means no access.
 - The target creates a separate key for each type in the column "Immich key". Without the key, the level is not available.
-- A change of level needs the end of the session, a new login and a new reason.
+- A change of level needs a new login and a new reason. When the new session opens, the previous session of the same operator for the same
+  person ends.
 
 ### Limits that come from Immich
 
@@ -67,7 +68,7 @@ An error in any step means refusal.
 | Start and extension: name, email and ID of the operator, level, reason, end time | Before the session opens or is extended |
 | End: number of photos moved to the trash | After the session. An error does not delay the end |
 | Permanent deletion or emptying the trash | Before the operation |
-| Change of password, PIN or email | Before the operation |
+| Change of password, PIN, email or account name | Before the operation |
 | Creation of a key: name and permissions | Before the operation |
 
 - Each message goes two ways: to the bell in Immich, and to the target's devices through **Apprise** (phone, email, Telegram and others).
@@ -142,7 +143,7 @@ Every other operation is refused. A write also has a list of allowed body fields
 | Trash | Restore |
 | Duplicates | Resolve a group, dismiss a group |
 | Stacks and tags | Create, change, assign, remove the assignment |
-| People | Name, hide, assign faces (without `userId`) |
+| People | Name, date of birth, hide, assign faces. Changes apply only to the target, not to users who share the person |
 | Search and download | `POST` requests that only read data |
 
 - **Also on `delete`:** `DELETE /assets` with `force`, and `POST /trash/empty`.
@@ -150,10 +151,12 @@ Every other operation is refused. A write also has a list of allowed body fields
   (the Immich form always sends both).
 - **Also on `keys`:** `POST /api-keys` and reading the list of keys. The gateway adds the prefix `[SUDO]` to the name.
   Permissions that a new key can have: `asset.read`, `asset.view`, `asset.download`, `asset.upload`, `asset.statistics`,
-  `album.create`, `album.read`, `albumAsset.create`, `timeline.read`, `tag.read`, `server.about`, `user.read`.
+  `album.create`, `album.read`, `albumAsset.create`, `tag.read`, `server.about`, `user.read`.
 - **Refused on every level:** administration, sharing, links, partners, workflows, plugins, the locked folder, sessions, passkeys, change and
   rotation of existing keys, deletion of whole albums, merging people (irreversible), change of notifications, and
   uploads (`POST /assets`, `/uploads`), because their fields bypass the body check.
+- **Refused because the first version does not need them:** deletion of faces and tags, linking of live photos, comments and likes in albums, changes of
+  memories, refresh of thumbnails and metadata (`POST /assets/jobs`), HLS video streams.
 - **Reads:** a list of exact paths and query parameters. The source is the table `rules` in `src/policy.mjs`.
   For sessions, passkeys, public links, partners and (except on `keys`) keys, the gateway itself answers `[]`.
 - Trash disabled in Immich: deletion and duplicate resolution work only on level `delete`.
@@ -196,6 +199,9 @@ The rules are in `testing.md`. The most important scenarios:
 
 - `notify: 'permanent'` in the table means: send the message when `force` is true or the Immich trash is disabled.
 - `POST /trash/empty` has no asset IDs. The gateway must read the content of the trash from Immich before it forwards the request (INV-22).
+- Take the number of deleted assets for the log and the summary from the answer of Immich. Immich ignores IDs that are not in the duplicate group,
+  and permanent deletion of a live photo also deletes its video.
+- Walk through a shared album in the UI. Immich reads `/activities` there, which the gateway refuses.
 - `Refused` messages are English texts for the log. The pages must show a translated text instead.
 
 ## 10. Remaining risks
@@ -206,6 +212,9 @@ The rules are in `testing.md`. The most important scenarios:
 - Apprise confirms that a message was sent, not that it was read. With `requireConsent: false` the target may not notice it.
 - During a session, the operator can download all photos. The operator also sees photos that others share with the target. The log shows this
   but does not prevent it.
+- In a shared album where the target is an editor, the operator can change the name and remove photos of other people. The files stay.
+- The operator can move all faces from one person to another. Immich then removes the empty person. This has the effect of a merge.
+- A change can start a workflow of the target, for example when a photo gets a tag. The workflow has the full rights of the target.
 - The bar protects an honest operator from mistakes. It is not a control against an operator who changes the page in the browser.
 - Removal of a role needs a change of the Secret and a restart. A restart ends all sessions. An operator account that is disabled in Immich
   keeps a running session.

@@ -167,6 +167,24 @@ test('[A01][INV-8] a late timer does not keep a session alive', (t) => {
   assert.ok(session.signal.aborted);
 });
 
+test('[A01][INV-23] a helper has only one level at a time for the same person', () => {
+  const first = opened({ level: 'delete' });
+  config.operators[helper.id][stranger] = ['basic'];
+  config.operators[admin.id][grandma] = ['basic'];
+  const otherPerson = opened({ target: stranger });
+  const otherHelper = sessions.request(sessions.login(admin), ask);
+  sessions.open(otherHelper.session);
+  const second = request({ level: 'keys' });
+  assert.equal(sessions.getActive(first.token), first.session, 'a request alone changes nothing');
+  sessions.open(second.session);
+  assert.equal(sessions.getActive(first.token), undefined);
+  assert.equal(first.session.endedBecause, 'replaced');
+  assert.ok(first.session.signal.aborted);
+  assert.equal(sessions.getActive(second.token), second.session);
+  assert.ok(sessions.getActive(otherPerson.token), 'the session for another person stays');
+  assert.ok(sessions.getActive(otherHelper.token), 'the session of another helper stays');
+});
+
 test('[INV-37] ending a session is immediate and can be repeated safely', () => {
   const { token, session } = opened();
   let aborts = 0;

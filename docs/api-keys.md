@@ -23,6 +23,23 @@ Put the key only in the Kubernetes Secret.
 Do not put the key in the repository, an image or an environment variable.
 Use a different value for each key.
 
+## What a key can do outside the gateway
+
+A key connects directly to Immich. A person who has the key is not limited by the levels, the time limit or the log of the gateway.
+Every permission in the lists is necessary for the gateway, but Immich permits more with it:
+
+| Permission | Also permits directly in Immich |
+|---|---|
+| `asset.delete` | Permanent deletion and emptying the trash |
+| `album.create` | Sharing photos with other users |
+| `person.update` | Giving other users access to people |
+| `user.update` | Change of the email, also when the gateway refuses it |
+| `apiKey.create` | Creation of keys with every permission of this key, also `apiKey.create` and `asset.delete` |
+| `asset.upload` | Hiding a video, adding files to the locked folder |
+| `notification.create` | Notifications to every user, and the SMTP and Apprise test routes |
+
+If a key leaks, delete it in Immich at once. Then examine the albums, the people and the list of API keys.
+
 ## Revoke a key
 
 1. Open the account settings.
@@ -192,7 +209,6 @@ tag.asset
 tag.create
 tag.read
 tag.update
-timeline.read
 user.read
 userConfig.read
 userOnboarding.read

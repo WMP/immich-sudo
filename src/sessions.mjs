@@ -98,6 +98,10 @@ export function createSessions(config) {
     open(session) {
       const state = live(session);
       if (!state || session.status !== 'pending') throw new Refused('this request cannot be opened');
+      // One level at a time for the same person [INV-23].
+      for (const other of states.keys()) {
+        if (other.status === 'active' && other.operator.id === session.operator.id && other.target === session.target) end(other, 'replaced');
+      }
       const now = Date.now();
       state.latestEnd = now + LEVELS[session.level].maxMinutes * MINUTE;
       session.status = 'active';

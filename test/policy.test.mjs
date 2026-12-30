@@ -8,6 +8,7 @@ import {
 const ALL = ['basic', 'delete', 'credentials', 'keys'];
 const ID = '44444444-4444-4444-8444-444444444444';
 const OTHER = '55555555-5555-4555-8555-555555555555';
+const grandma = '22222222-2222-4222-8222-222222222222';
 const ids = [ID];
 
 // What the gateway would send to Immich for one request of the helper, or 'refused'.
@@ -16,7 +17,7 @@ function attempt(level, method, url, body) {
   if (!decision) return 'refused';
   const text = body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body);
   try {
-    const forwarded = checkBody(decision.rule, text, level);
+    const forwarded = checkBody(decision.rule, text, { level, target: grandma });
     return { rule: decision.rule, path: decision.path, body: forwarded && JSON.parse(forwarded) };
   } catch (error) {
     assert.ok(error instanceof Refused, error);
@@ -98,7 +99,7 @@ describe('[A01][INV-2] each allowed operation is refused when the request carrie
       assert.equal(attempt('admin', method, url, body), 'refused', 'unknown level');
       assert.equal(attempt(level, method, `${path}?${query ? `${query}&` : ''}apiKey=x`, body), 'refused', 'API key in the query');
       assert.equal(attempt(level, method, `${path}/`, body), 'refused', 'trailing slash');
-      const extra = rule.body ? { ...body, userId: ID } : {};
+      const extra = rule.body ? { ...body, unknown: ID } : {};
       assert.equal(attempt(level, method, url, extra), 'refused', 'unknown body field');
     });
   }
@@ -233,27 +234,43 @@ describe('[A05][INV-24] bodies that must not reach Immich', () => {
 
 test('[A09][INV-20] a refused body with a password is not quoted in the error', () => {
   const { rule } = decide({ method: 'POST', url: '/api/auth/change-password', level: 'credentials' });
-  assert.throws(() => checkBody(rule, '{"password": hunter2}', 'credentials'), (e) => e instanceof Refused && !e.message.includes('hunter2'));
+  assert.throws(() => checkBody(rule, '{"password": hunter2}', { level: 'credentials' }), (e) => e instanceof Refused && !e.message.includes('hunter2'));
 });
 
 test('[A01][INV-23] a rule found for one level cannot be used to check a body for another', () => {
   const { rule } = decide({ method: 'DELETE', url: '/api/assets', level: 'delete' });
-  assert.throws(() => checkBody(rule, JSON.stringify({ ids, force: true }), 'basic'), Refused);
+  assert.throws(() => checkBody(rule, JSON.stringify({ ids, force: true }), { level: 'basic' }), Refused);
 });
 
-test('[INV-9][INV-26] the server learns from the rule when to guard, warn and count guesses', () => {
-  const marker = (level, method, url, name) => decide({ method, url, level }).rule[name];
-  assert.equal(marker('basic', 'DELETE', '/api/assets', 'guard'), 'trash');
-  assert.equal(marker('basic', 'POST', '/api/duplicates/resolve', 'guard'), 'trash');
-  assert.equal(marker('delete', 'DELETE', '/api/assets', 'guard'), undefined);
-  assert.equal(marker('delete', 'POST', '/api/duplicates/resolve', 'guard'), undefined);
-  assert.equal(marker('delete', 'DELETE', '/api/assets', 'notify'), 'permanent');
-  assert.equal(marker('delete', 'POST', '/api/duplicates/resolve', 'notify'), 'permanent');
-  assert.equal(marker('delete', 'POST', '/api/trash/empty', 'notify'), true);
-  assert.equal(marker('credentials', 'PATCH', '/api/users/me', 'guard'), 'email');
-  assert.equal(marker('credentials', 'POST', '/api/auth/change-password', 'guess'), true);
-  assert.equal(marker('keys', 'POST', '/api/api-keys', 'notify'), true);
-  assert.equal(marker('basic', 'GET', '/api/users/me/preferences', 'redact'), 'apprise');
+test('[INV-9][INV-10][INV-26][INV-29][INV-39] the server learns from the rule when to guard, warn, count guesses, redact or answer itself', () => {
+  // Written by hand from the plan. Every rule that is not listed here has no marker.
+  const others = 'basic,credentials,keys';
+  const expected = {
+    [`DELETE /api/assets ${others}`]: { guard: 'trash' },
+    [`POST /api/duplicates/resolve ${others}`]: { guard: 'trash' },
+    'DELETE /api/assets delete': { notify: 'permanent' },
+    'POST /api/duplicates/resolve delete': { notify: 'permanent' },
+    'POST /api/trash/empty delete': { notify: true },
+    'POST /api/auth/change-password credentials': { notify: true, guess: true },
+    'PUT /api/auth/pin-code credentials': { notify: true, guess: true },
+    'DELETE /api/auth/pin-code credentials': { notify: true, guess: true },
+    'PATCH /api/users/me credentials': { notify: true, guard: 'email' },
+    'POST /api/api-keys keys': { notify: true },
+    'GET /api/users/me/preferences *': { redact: 'apprise' },
+    'GET /api/sessions *': { answer: [] },
+    'GET /api/passkeys *': { answer: [] },
+    'GET /api/shared-links *': { answer: [] },
+    'GET /api/partners *': { answer: [] },
+    'GET /api/cluster-groups/:id/users *': { answer: [] },
+    'GET /api/api-keys basic,delete,credentials': { answer: [] },
+    'GET /api/auth/status *': { answer: { pinCode: true, password: true, isElevated: false } },
+  };
+  const markers = ['guard', 'notify', 'guess', 'redact', 'answer'];
+  const actual = Object.fromEntries(rules
+    .map((r) => [`${r.method} ${r.path} ${r.levels.length === ALL.length ? '*' : r.levels}`,
+      Object.fromEntries(markers.filter((m) => m in r).map((m) => [m, r[m]]))])
+    .filter(([, found]) => Object.keys(found).length > 0));
+  assert.deepEqual(actual, expected);
 });
 
 test('[A09][INV-22] the log can name every photo that a request deletes or trashes', () => {
@@ -269,9 +286,27 @@ test('[A09][INV-22] the log can name every photo that a request deletes or trash
   assert.deepEqual(trashed('basic', 'PUT', `/api/albums/${ID}/assets`, { ids }), []);
 });
 
+test('[A01][INV-24] a changed name of a person never reaches other users who share that person', () => {
+  const rename = (person) => attempt('basic', 'PATCH', `/api/people/${ID}`, person).body;
+  assert.deepEqual(rename({ name: 'Anna' }), { name: 'Anna', userId: grandma });
+  assert.deepEqual(rename({ name: 'Anna', userId: grandma }), { name: 'Anna', userId: grandma });
+  assert.deepEqual(attempt('basic', 'PUT', '/api/people', { people: [{ id: ID, name: 'Anna' }] }).body,
+    { people: [{ id: ID, name: 'Anna', userId: grandma }] });
+  const { rule } = decide({ method: 'PATCH', url: `/api/people/${ID}`, level: 'basic' });
+  assert.throws(() => checkBody(rule, '{"name":"Anna"}', { level: 'basic' }), Refused, 'without a known target');
+});
+
 test('[INV-25] a new key is marked as made by sudo, so the owner of the account can find it', () => {
   const { body } = attempt('keys', 'POST', '/api/api-keys', { name: 'frame', permissions: ['asset.read'] });
   assert.equal(body.name, '[SUDO] frame');
+});
+
+test('[INV-25] a new key can get exactly the permissions of the plan', () => {
+  // Written by hand. Compare with section 6 of the plan before you change it.
+  const allowed = ['album.create', 'album.read', 'albumAsset.create', 'asset.download', 'asset.read', 'asset.statistics', 'asset.upload',
+    'asset.view', 'server.about', 'tag.read', 'user.read'];
+  const known = [...new Set([...allowed, ...['basic', 'credentials', 'keys'].flatMap(keyPermissions), 'timeline.read', 'all'])].sort();
+  assert.deepEqual(known.filter((p) => attempt('keys', 'POST', '/api/api-keys', { name: 'frame', permissions: [p] }) !== 'refused'), allowed);
 });
 
 test('[A01][INV-25] a helper cannot issue a key with more power than the fixed list', () => {

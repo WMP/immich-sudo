@@ -36,7 +36,7 @@ const noVisibility = (v) => !JSON.stringify(v).includes('"visibility":');
 // What a new API key may get [INV-25].
 const ISSUABLE = [
   'asset.read', 'asset.view', 'asset.download', 'asset.upload', 'asset.statistics', 'album.create', 'album.read',
-  'albumAsset.create', 'timeline.read', 'tag.read', 'server.about', 'user.read',
+  'albumAsset.create', 'tag.read', 'server.about', 'user.read',
 ];
 
 const ALL = Object.keys(LEVELS);
@@ -60,7 +60,12 @@ const assetFields = {
   visibility: one('timeline', 'archive'),
 };
 const personFields = { name: nul(str), birthDate: nul(str), color: nul(str), isFavorite: bool, isHidden: bool };
-const personPatch = { ...personFields, featureFaceAssetId: uuid };
+const personPatch = { ...personFields, featureFaceAssetId: uuid, userId: uuid };
+// Without userId, Immich also renames the person for other users who share it with the target.
+const ownPerson = (person, target) => {
+  if (!isUuid(target) || (person.userId ?? target) !== target) throw new Refused('only people of the target');
+  return { ...person, userId: target };
+};
 const resolveBody = { 'groups!': list({ 'duplicateId!': uuid, 'keepAssetIds!': uuidsOrEmpty, 'trashAssetIds!': uuidsOrEmpty }) };
 const trashedByResolve = (body) => body.groups.flatMap((group) => group.trashAssetIds);
 const trashedByIds = (body) => body.ids;
@@ -191,8 +196,11 @@ export const rules = Object.freeze([
   rule('DELETE /api/tags/:id/assets', 'tag.asset', { body: { 'ids!': uuids } }),
   rule('POST /api/tags/assets/search', 'tag.read', { body: { 'assetIds!': uuids } }),
   rule('POST /api/people', 'person.create', { body: personFields }),
-  rule('PATCH /api/people/:id', 'person.update', { body: personPatch }),
-  rule('PUT /api/people', 'person.update', { body: { 'people!': list({ 'id!': uuid, ...personPatch }) } }),
+  rule('PATCH /api/people/:id', 'person.update', { body: personPatch, rebuild: ownPerson }),
+  rule('PUT /api/people', 'person.update', {
+    body: { 'people!': list({ 'id!': uuid, ...personPatch }) },
+    rebuild: ({ people }, target) => ({ people: people.map((person) => ownPerson(person, target)) }),
+  }),
   rule('PUT /api/people/:id/reassign', 'person.reassign', { body: { 'data!': list({ 'assetId!': uuid, 'personId!': uuid }) } }),
   rule('POST /api/faces', 'face.create', {
     body: {
@@ -251,7 +259,7 @@ export function decide({ method, url, level }) {
   return { rule: found, path: query ? `${path}?${query}` : path };
 }
 
-export function checkBody(rule, text, level) {
+export function checkBody(rule, text, { level, target }) {
   if (!rule.levels.includes(level)) throw new Refused('operation not allowed on this level');
   if (!rule.body) {
     if (text !== '') throw new Refused('this operation takes no body');
@@ -259,13 +267,15 @@ export function checkBody(rule, text, level) {
   }
   // The body is parsed and written again, so duplicate keys cannot mean two things [INV-24].
   // No error text from the parser: it quotes the source, which can hold a password.
+  let body;
   try {
-    const body = JSON.parse(text);
-    if (rule.body(body)) return JSON.stringify(rule.rebuild ? rule.rebuild(body) : body);
+    body = JSON.parse(text);
+    if (!rule.body(body)) body = undefined;
   } catch {
     throw new Refused('invalid JSON body');
   }
-  throw new Refused('body field not allowed, missing or invalid');
+  if (!body) throw new Refused('body field not allowed, missing or invalid');
+  return JSON.stringify(rule.rebuild ? rule.rebuild(body, target) : body);
 }
 
 export function keyPermissions(keyType) {

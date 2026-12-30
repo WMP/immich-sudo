@@ -12,6 +12,7 @@ This file is only a table of contents. Read only the files that your task needs.
 | [docs/testing.md](docs/testing.md) | You write or change code or tests |
 | [docs/plan.md](docs/plan.md) | You need the scope, levels, allowed operations or stages |
 | [docs/security-audit-1.md](docs/security-audit-1.md) | You ask why a security rule exists |
+| [docs/security-audit-2.md](docs/security-audit-2.md) | You change permissions, or you need the open decisions |
 | [docs/accepted-risks.md](docs/accepted-risks.md) | You review security or find a problem with albums or issued keys |
 | [docs/owasp.md](docs/owasp.md) | You write security tests or run a security gate |
 | [docs/api-keys.md](docs/api-keys.md) | You need the exact permissions of the Immich keys |
