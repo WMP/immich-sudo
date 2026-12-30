@@ -5,7 +5,7 @@
 The idea: a trusted family member helps a less technical person in Immich by working in their account **for a limited time**. The person gets
 a notification and can end the access. The helper always sees that this is not their own account.
 
-[**Watch the film (69 seconds, no sound)**](film/immich-sudo-concept.mp4). The Immich screens are real (v4.0.0). The `sudo` button, the time dialog, the
+[**Watch the film (72 seconds, no sound)**](film/immich-sudo-concept.mp4). The Immich screens are real (v4.0.0). The `sudo` button, the time dialog, the
 green look and the notification are drawn for the film. They do not exist.
 
 ## Why it is stopped
