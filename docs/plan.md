@@ -1,6 +1,6 @@
 # Szczegółowy plan immich-sudo
 
-Stan: projekt do zatwierdzenia, po audycie bezpieczeństwa ([wyniki](security-audit-1.md)). Niezmienniki `[INV-n]` są w katalogu `invariants/`.
+Stan: zatwierdzony 2026-12-30, po audycie bezpieczeństwa ([wyniki](security-audit-1.md)). Wdrożenie wymaga osobnej zgody. Niezmienniki `[INV-n]` są w katalogu `invariants/`.
 
 ## 1. Cel
 
@@ -31,6 +31,7 @@ klucz, nie dostaje przy okazji prawa do trwałego usuwania.
 - **`credentials`:** zmiana e-maila jest zabroniona, gdy OAuth jest włączony, a konto właściciela nie jest z nim połączone. Immich łączy konta
   OAuth po adresie e-mail, więc taka zmiana pozwala przejąć konto bez hasła.
 - **`credentials`:** właściciel z tym poziomem nie może być operatorem. Inaczej przejęcie jego konta otwiera też konta jego podopiecznych.
+- **`credentials`:** PIN można zmienić lub usunąć, ale nie ustawić po raz pierwszy. Immich nie pokazuje stanu PIN kluczowi z ograniczeniami.
 - **`credentials`:** po 5 błędnych hasłach lub PIN usługa kończy sesję.
 - **`credentials`:** passkey i połączenia OAuth nie są dostępne, ponieważ Immich wymaga do nich sesji lub klucza `all`.
 - **`keys`:** klucze Immich nie mają terminu ważności i działają poza usługą. Dlatego wolno nadać tylko uprawnienia z listy w punkcie 6.
@@ -136,15 +137,16 @@ Każda inna operacja jest zabroniona. Zapis ma też listę dozwolonych pól w tr
 | Wyszukiwanie i pobieranie | Zapytania `POST`, które tylko czytają dane |
 
 - **Dodatkowo `delete`:** `DELETE /assets` z `force` oraz `POST /trash/empty`.
-- **Dodatkowo `credentials`:** `POST /auth/change-password`, `POST`, `PUT` i `DELETE /auth/pin-code`, `PATCH /users/me` tylko z polem `email`.
+- **Dodatkowo `credentials`:** `POST /auth/change-password`, `PUT` i `DELETE /auth/pin-code`, `PATCH /users/me` tylko z polami `email` i `name`
+  (formularz Immich zawsze wysyła oba).
 - **Dodatkowo `keys`:** `POST /api-keys` i odczyt listy kluczy. Usługa dodaje do nazwy przedrostek `[SUDO]`.
   Dozwolone uprawnienia nowego klucza: `asset.read`, `asset.view`, `asset.download`, `asset.upload`, `asset.statistics`,
   `album.create`, `album.read`, `albumAsset.create`, `timeline.read`, `tag.read`, `server.about`, `user.read`.
 - **Zabronione na każdym poziomie:** administracja, udostępnianie, linki, partnerzy, workflow, wtyczki, folder zablokowany, sesje, passkey,
   zmiana i rotacja istniejących kluczy, usuwanie całych albumów, łączenie osób (nieodwracalne), zmiana powiadomień,
   wysyłanie plików (`POST /assets`, `/uploads`), ponieważ ich pola omijają kontrolę treści.
-- **Odczyt:** lista konkretnych ścieżek i parametrów zapytania. Powstanie w etapie 1 jako osobna tabela do przeglądu.
-  Dla sesji, passkey, linków publicznych i (poza `keys`) kluczy usługa sama odpowiada `[]`.
+- **Odczyt:** lista konkretnych ścieżek i parametrów zapytania. Źródłem jest tabela `rules` w `src/policy.mjs`.
+  Dla sesji, passkey, linków publicznych, partnerów i (poza `keys`) kluczy usługa sama odpowiada `[]`.
 - Kosz wyłączony w Immich: usuwanie i rozwiązywanie duplikatów działa tylko na poziomie `delete`.
 
 ## 7. Wygląd

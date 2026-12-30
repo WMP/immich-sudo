@@ -4,6 +4,7 @@
 browser -- https://<sudo host> --> immich-sudo (one Node process, one replica) --> Immich (unmodified)
 ```
 
+- `src/policy.mjs` has the only table of allowed operations. The required key permissions come from the same table.
 - The sudo host is a separate hostname. It never shares an origin, cookies, cache or service worker with normal Immich.
 - Operators log in through Immich itself (`/auth/login`, or `/oauth/authorize` + `/oauth/callback`). The gateway has
   no identity code of its own, so each password or OAuth login that Immich supports works.

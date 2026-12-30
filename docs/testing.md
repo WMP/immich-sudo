@@ -8,6 +8,7 @@ Automated tests are part of each change. A change without its tests is not compl
   Example: "an operator with the role for user A tries to open user B".
 - Name the test after the business rule, not after a function.
 - Test through the HTTP interface of the gateway. Check what the user gets, **what reached Immich** and what the log contains.
+- Until stage 2 adds the HTTP server, test the exported functions of `src/` instead.
 - Do not test private functions, copy the implementation into the test, or mock the gateway's own modules.
   Replace only the edges: Immich (a small fake HTTP server) and the clock.
 - Do not write tests that only raise coverage. If a line has no business reason, delete the line.
