@@ -15,6 +15,9 @@
 - A PIN can be set without a password if the user has none.
 - A key can create a new key only with permissions that it has itself. That includes `apiKey.create`. API keys never expire.
 - A key can move an asset to the locked folder, but cannot move it back.
-- `POST /albums` accepts `albumUsers`, which shares the album with only the `album.create` permission.
+- `POST /albums` accepts `albumUsers`, which shares the album with only the `album.create` permission. `assetIds` in the same request exposes photos.
+- A user can add own photos to an album of another user who gave them the editor role. The other user keeps access.
+- OAuth login links an account without `oauthId` by email, without a check of `email_verified`.
+- `POST /assets` accepts `visibility: locked`. `PATCH /assets` accepts `visibility: hidden`.
 
 Repeat the probe before you support another Immich version.

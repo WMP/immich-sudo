@@ -11,6 +11,7 @@ This file is only a table of contents. Read only the files that your task needs.
 | [docs/workflow.md](docs/workflow.md) | Before any change: code rules, approvals, security gates |
 | [docs/testing.md](docs/testing.md) | You write or change code or tests |
 | [docs/plan.md](docs/plan.md) (Polish) | You need the scope, levels, allowed operations or stages |
+| [docs/security-audit-1.md](docs/security-audit-1.md) | You ask why a security rule exists |
 | [docs/architecture.md](docs/architecture.md) | You need the components and the request flow |
 | [docs/immich-v4.0.0.md](docs/immich-v4.0.0.md) | You depend on Immich behavior or change its version |
 
@@ -19,9 +20,9 @@ Invariants: a change that breaks one is wrong, even if the tests pass. The numbe
 | Read | When you touch | No. |
 |---|---|---|
 | [boundaries](docs/invariants/boundaries.md) | Proxy, allowlist, path handling | 1-4 |
-| [identity-and-role](docs/invariants/identity-and-role.md) | Login, roles, sudo sessions, expiry | 5-8 |
-| [blocked-operations](docs/invariants/blocked-operations.md) | Levels, allowlist, body fields, deletion, accounts, sharing | 9-12, 23-25 |
+| [identity-and-role](docs/invariants/identity-and-role.md) | Login, roles, sudo sessions, expiry | 5-8, 29-30 |
+| [blocked-operations](docs/invariants/blocked-operations.md) | Levels, allowlist, body fields, deletion, accounts, sharing | 9-12, 23-25, 31-32 |
 | [requests-and-responses](docs/invariants/requests-and-responses.md) | CSRF, cookies, headers, cache, CSP | 13-16 |
 | [appearance](docs/invariants/appearance.md) | HTML injection, style, bar, title, timer | 17-19 |
 | [secrets-and-log](docs/invariants/secrets-and-log.md) | API keys, Kubernetes, audit log | 20-22 |
-| [notifications](docs/invariants/notifications.md) | Messages to the target | 26-28 |
+| [notifications](docs/invariants/notifications.md) | Messages to the target | 26-28, 33 |
