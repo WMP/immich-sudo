@@ -1,0 +1,12 @@
+# Workflow
+
+- Smallest amount of code. Node standard library, no runtime dependencies, one service.
+- Do not deploy without explicit approval from the owner.
+- Text for users is in Polish. Code, comments and documentation are in English.
+- The repository is public. Never commit real domains, user IDs, names or keys.
+
+## Security gates before release
+
+1. Run 3 rounds of `/security-review` and 3 rounds of `/code-review`.
+2. After each round, fix the confirmed findings and rerun all tests.
+3. The last round of each must have no open important finding.
