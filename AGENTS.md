@@ -14,6 +14,7 @@ This file is only a table of contents. Read only the files that your task needs.
 | [docs/security-audit-1.md](docs/security-audit-1.md) | You ask why a security rule exists |
 | [docs/accepted-risks.md](docs/accepted-risks.md) | You review security or find a problem with albums or issued keys |
 | [docs/owasp.md](docs/owasp.md) | You write security tests or run a security gate |
+| [docs/api-keys.md](docs/api-keys.md) | You need the exact permissions of the Immich keys |
 | [docs/i18n.md](docs/i18n.md) | You add or change text that a user sees |
 | [docs/architecture.md](docs/architecture.md) | You need the components and the request flow |
 | [docs/immich-v4.0.0.md](docs/immich-v4.0.0.md) | You depend on Immich behavior or change its version |

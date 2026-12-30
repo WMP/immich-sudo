@@ -105,6 +105,7 @@ One Node 22 process, no dependencies, one replica. State is only in memory.
 | File | Responsible for |
 |---|---|
 | `src/config.mjs` | Reads and checks the file from the Secret. An error stops the start |
+| `src/helpers.mjs` | Helpers that more than one module uses |
 | `src/policy.mjs` | List of operations: method, path, levels, allowed fields, notification |
 | `src/sessions.mjs` | Login, sudo sessions, time, extension |
 | `src/immich.mjs` | Calls to Immich: login, version, key, bell |
@@ -190,6 +191,12 @@ The rules are in `testing.md`. The most important scenarios:
 | 3. Appearance and translations | Matrix mode, all languages, Playwright tests | Round 2 |
 | 4. Kubernetes | Manifests, NetworkPolicy, no service account token, image without root and read-only, limits, key instructions | Round 3 |
 | 5. Trial with Authentik | Test in the owner's environment | Separate approval for deployment |
+
+### Open points for stage 2
+
+- `notify: 'permanent'` in the table means: send the message when `force` is true or the Immich trash is disabled.
+- `POST /trash/empty` has no asset IDs. The gateway must read the content of the trash from Immich before it forwards the request (INV-22).
+- `Refused` messages are English texts for the log. The pages must show a translated text instead.
 
 ## 10. Remaining risks
 

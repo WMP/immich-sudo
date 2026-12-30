@@ -1,0 +1,4 @@
+node_modules/
+# the config file holds API keys
+config.json
+*.secret.json
