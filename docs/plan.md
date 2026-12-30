@@ -1,6 +1,6 @@
 # Detailed plan of immich-sudo
 
-Status: approved on 2026-12-30, after the design audit ([results](security-audit-1.md)). Deployment needs a separate approval.
+Status: **stopped** on 2026-12-30 after stage 1, see [README](../README.md). Stages 2 to 5 will not be done.
 Invariants `[INV-n]` are in `invariants/`.
 
 ## 1. Purpose

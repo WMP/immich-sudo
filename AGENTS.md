@@ -2,7 +2,8 @@
 
 A gateway for Immich v4.0.0. It lets a trusted person work for a limited time as another Immich user who needs help.
 
-**Status:** the owner approved the plan. Work follows its stages. Deployment needs a separate approval.
+**Status:** stopped on 2026-12-30 after stage 1. The repository is published as a concept, see [README.md](README.md). Do not continue the stages
+without a new decision of the owner.
 
 This file is only a table of contents. Read only the files that your task needs.
 
