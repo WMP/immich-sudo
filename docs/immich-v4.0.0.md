@@ -9,4 +9,12 @@
 - With the trash disabled, `POST /duplicates/resolve` deletes files permanently.
 - Thumbnails are sent with `Cache-Control: private, max-age=86400`. The service worker holds responses for up to 5 minutes.
 
+- Only an admin key can create a notification (`POST /admin/notifications`). A key with only `notification.create` is sufficient.
+  The same permission also opens the SMTP and Apprise test routes, so protect this key.
+- `POST /auth/change-password` needs the current password. It ends **all** sessions of the user, also without `invalidateSessions`.
+- A PIN can be set without a password if the user has none.
+- A key can create a new key only with permissions that it has itself. That includes `apiKey.create`. API keys never expire.
+- A key can move an asset to the locked folder, but cannot move it back.
+- `POST /albums` accepts `albumUsers`, which shares the album with only the `album.create` permission.
+
 Repeat the probe before you support another Immich version.

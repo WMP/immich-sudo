@@ -2,7 +2,7 @@
 
 - Smallest amount of code. Node standard library, no runtime dependencies, one service.
 - Do not deploy without explicit approval from the owner.
-- Text for users is in Polish. Code, comments and documentation are in English.
+- Text for users is in Polish. Code, comments and documentation are in English. The plan is in Polish for the owner.
 - The repository is public. Never commit real domains, user IDs, names or keys.
 
 ## Security gates before release
