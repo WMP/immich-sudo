@@ -6,4 +6,4 @@
     the documented set for its type, or that belongs to a different user than configured.
 22. Write one JSON line per request to stdout, before forwarding: time, operator, target, level, reason, method, path, decision.
     Never log the query, body, headers, cookies or keys. For deletion, duplicate resolution and emptying the trash,
-    also log the number of assets and their IDs.
+    also log the number of assets and their IDs. Log each approval, refusal, revocation and refused request.

@@ -11,6 +11,10 @@
 
 - Only an admin key can create a notification (`POST /admin/notifications`). A key with only `notification.create` is sufficient.
   The same permission also opens the SMTP and Apprise test routes, so protect this key.
+- Immich 4.0 sends to many devices through an Apprise API server, but only for album invites and updates. A notification created through the
+  API reaches only the bell, which shows plain text without links. So the gateway must call Apprise itself.
+- `GET /users/me/preferences` returns the user's full Apprise URLs or tag, also for a key with only `userPreference.read`.
+- Apprise answers 424 if one of several URLs fails. Send to each URL separately to know if at least one worked.
 - `POST /auth/change-password` needs the current password. It ends **all** sessions of the user, also without `invalidateSessions`.
 - A PIN can be set without a password if the user has none.
 - A key can create a new key only with permissions that it has itself. That includes `apiKey.create`. API keys never expire.

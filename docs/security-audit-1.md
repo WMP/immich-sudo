@@ -7,8 +7,8 @@ qualified person must review the result before the gateway opens real accounts.
 
 | ID | Severity | Finding | Evidence | Decision |
 |---|---|---|---|---|
-| B1 | Blocker | Operator shares an own album with the target, adds the target's photos in sudo and keeps access | Confirmed | INV-11 |
-| B2 | Blocker | An issued key with `album.create` can share photos outside the gateway | Confirmed | INV-25 |
+| B1 | Blocker | Operator shares an own album with the target, adds the target's photos in sudo and keeps access | Confirmed | Accepted by the owner: [R1](accepted-risks.md) |
+| B2 | Blocker | An issued key with `album.create` can share photos outside the gateway | Confirmed | Accepted by the owner: [R2](accepted-risks.md) |
 | M1 | Major | Email change plus OAuth linking by email gives account takeover | Source | INV-31 |
 | M2 | Major | A `credentials` target who is also an operator opens more accounts | Inferred | INV-30 |
 | M3 | Major | Upload fields and `hidden` bypass the body rules | Confirmed | INV-24, uploads removed |

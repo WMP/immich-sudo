@@ -12,6 +12,8 @@ This file is only a table of contents. Read only the files that your task needs.
 | [docs/testing.md](docs/testing.md) | You write or change code or tests |
 | [docs/plan.md](docs/plan.md) (Polish) | You need the scope, levels, allowed operations or stages |
 | [docs/security-audit-1.md](docs/security-audit-1.md) | You ask why a security rule exists |
+| [docs/accepted-risks.md](docs/accepted-risks.md) (Polish) | You review security or find a problem with albums or issued keys |
+| [docs/owasp.md](docs/owasp.md) | You write security tests or run a security gate |
 | [docs/architecture.md](docs/architecture.md) | You need the components and the request flow |
 | [docs/immich-v4.0.0.md](docs/immich-v4.0.0.md) | You depend on Immich behavior or change its version |
 
@@ -25,4 +27,5 @@ Invariants: a change that breaks one is wrong, even if the tests pass. The numbe
 | [requests-and-responses](docs/invariants/requests-and-responses.md) | CSRF, cookies, headers, cache, CSP | 13-16 |
 | [appearance](docs/invariants/appearance.md) | HTML injection, style, bar, title, timer | 17-19 |
 | [secrets-and-log](docs/invariants/secrets-and-log.md) | API keys, Kubernetes, audit log | 20-22 |
-| [notifications](docs/invariants/notifications.md) | Messages to the target | 26-28, 33 |
+| [notifications](docs/invariants/notifications.md) | Messages to the target | 26-28, 33, 39 |
+| [consent-and-revocation](docs/invariants/consent-and-revocation.md) | Approval, links in messages, ending access | 34-38 |

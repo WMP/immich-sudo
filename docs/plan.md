@@ -4,7 +4,7 @@ Stan: projekt do zatwierdzenia, po audycie bezpieczeństwa ([wyniki](security-au
 
 ## 1. Cel
 
-Osoba zaufana („operator”) pracuje przez ograniczony czas na koncie innej osoby („właściciel”), która potrzebuje pomocy.
+Osoba zaufana („operator”, np. wnuczek) pracuje przez ograniczony czas na koncie innej osoby („właściciel”, np. babcia), która potrzebuje pomocy.
 Właściciel dostaje powiadomienie. Dziennik zapisuje, kto, na czyim koncie, dlaczego i co zrobił.
 
 ## 2. Poziomy
@@ -43,11 +43,13 @@ klucz, nie dostaje przy okazji prawa do trwałego usuwania.
 2. Usługa odczytuje ID operatora, a potem kończy sesję w Immich i usuwa jej token z pamięci.
 3. Operator wybiera osobę i poziom z listy swoich ról, wpisuje powód (10-200 znaków) i czas: 30, 60, 120 lub 240 minut. Domyślnie 30.
    Na formularz ma 10 minut od logowania. Jedno logowanie wystarcza na jedną sesję sudo.
-4. Usługa sprawdza kolejno: rolę, wersję Immich, kosz (włączony, co najmniej 14 dni; nie dotyczy `delete`), klucz (właściciel, uprawnienia, brak administratora), możliwość wstrzyknięcia wyglądu.
-5. Usługa wysyła powiadomienie do właściciela. Dopiero potem otwiera sesję.
+4. Usługa sprawdza kolejno: rolę, wersję Immich, kosz (włączony, co najmniej 14 dni; nie dotyczy `delete`),
+   klucz (właściciel, uprawnienia, brak administratora), możliwość wstrzyknięcia wyglądu, kanał Apprise właściciela.
+5. Usługa wysyła powiadomienie z linkiem. Przy `requireConsent: true` czeka na zgodę do 10 minut. Przy `false` od razu otwiera sesję.
 6. Operator pracuje. Pasek pokazuje osobę, poziom, czas i przyciski „Przedłuż” oraz „Wróć”.
 7. „Przedłuż” dodaje 30 minut, do limitu z tabeli. Usługa ponownie sprawdza rolę i klucz oraz wysyła powiadomienie.
-8. Po czasie lub po „Wróć” usługa przerywa otwarte połączenia, czyści dane przeglądarki i wysyła podsumowanie: ile zdjęć trafiło do kosza.
+   Przy `requireConsent: true` potrzebna jest nowa zgoda. Bez niej sesja kończy się w dotychczasowym czasie.
+8. Po czasie, po „Wróć” lub po unieważnieniu przez właściciela usługa przerywa otwarte połączenia, czyści dane przeglądarki i wysyła podsumowanie: ile zdjęć trafiło do kosza.
 
 Błąd w dowolnym kroku oznacza odmowę.
 
@@ -61,10 +63,30 @@ Błąd w dowolnym kroku oznacza odmowę.
 | Zmiana hasła, PIN lub adresu e-mail | Przed operacją |
 | Wystawienie klucza: nazwa i uprawnienia | Przed operacją |
 
-- Jeśli Immich nie przyjmie powiadomienia, usługa nie wykonuje operacji (poza zakończeniem sesji).
+- Każde powiadomienie idzie dwoma drogami: do dzwonka w Immich i na urządzenia właściciela przez **Apprise**, np. telefon, e-mail, Telegram.
+- Usługa używa kanałów, które właściciel ustawił w Immich 4.0 (Ustawienia konta, Apprise). Nie ma osobnej listy kanałów.
+- Właściciel bez działającego kanału Apprise nie może być obsługiwany przez sudo. Wystarczy, że zadziała jeden z jego kanałów.
+- Jeśli dzwonek lub wszystkie kanały zawiodą, usługa nie wykonuje operacji (poza zakończeniem sesji).
 - Powiadomienie tworzy osobny klucz konta administratora z jednym uprawnieniem `notification.create`.
 - Operator nie może oznaczyć powiadomienia jako przeczytane ani go usunąć, na żadnym poziomie.
-- Kanałem jest dzwonek w Immich. Immich nie wysyła takiego powiadomienia e-mailem.
+- Operator nie widzi w sudo adresów Apprise właściciela, ponieważ często zawierają tokeny.
+
+### Zgoda i unieważnienie
+
+Przełącznik `requireConsent` działa dla całej usługi:
+
+| Wartość | Co dostaje właściciel | Kiedy zaczyna się sesja |
+|---|---|---|
+| `true` (domyślnie) | „Wnuczek prosi o dostęp” i link | Po naciśnięciu „Zezwól” |
+| `false` | „Wnuczek uzyskał dostęp” i link | Od razu |
+
+- Link otwiera prostą stronę: kto, poziom, powód, czas i przyciski „Zezwól” i „Odmów” lub „Zakończ dostęp”. Logowanie nie jest potrzebne.
+- Samo otwarcie linku nic nie zmienia, ponieważ komunikatory otwierają linki, aby pokazać podgląd.
+- Link jest tylko w wiadomości Apprise. Dzwonek zawiera informację bez linku, bo operator może go zobaczyć w sudo.
+- „Odmów” i „Zakończ dostęp” blokują tego operatora dla tego konta na 24 godziny. Restart usługi usuwa tę blokadę.
+- Operator może wysłać najwyżej 3 prośby na godzinę.
+- Kto ma link, ten decyduje. Właściciel nie może go przekazywać dalej.
+- Unieważnienie nie usuwa kluczy API wystawionych na poziomie `keys`.
 
 ## 5. Budowa
 
@@ -75,7 +97,8 @@ Jeden proces Node 22, bez zależności, jedna replika. Stan jest tylko w pamięc
 | `src/config.mjs` | Odczyt i kontrola pliku z Secret. Błąd zatrzymuje start |
 | `src/policy.mjs` | Lista operacji: metoda, ścieżka, poziomy, dozwolone pola, powiadomienie |
 | `src/sessions.mjs` | Logowanie, sesje sudo, czas, przedłużenie |
-| `src/immich.mjs` | Wywołania Immich: logowanie, wersja, klucz, powiadomienie |
+| `src/immich.mjs` | Wywołania Immich: logowanie, wersja, klucz, dzwonek |
+| `src/consent.mjs` | Apprise, linki, zgoda, odmowa, unieważnienie |
 | `src/server.mjs` | HTTP, CSRF, proxy, nagłówki, wstrzyknięcie, dziennik |
 | `public/` | Strona startowa, styl i skrypt matrixa |
 | `test/` | Testy, fałszywy Immich, testy Playwright |
@@ -88,6 +111,8 @@ Jeden proces Node 22, bez zależności, jedna replika. Stan jest tylko w pamięc
   "publicOrigin": "https://sudo.example.com",
   "immichUrl": "http://immich-server:2283",
   "notifyKey": "<klucz z notification.create>",
+  "requireConsent": true,
+  "apprise": { "url": "http://apprise:8000", "configId": "", "username": "", "password": "" },
   "operators": { "<ID operatora>": { "<ID właściciela>": ["basic", "delete"] } },
   "targets": { "<ID właściciela>": { "basic": "<klucz>", "credentials": "<klucz>", "keys": "<klucz>" } }
 }
@@ -99,7 +124,7 @@ Każda inna operacja jest zabroniona. Zapis ma też listę dozwolonych pól w tr
 
 | Obszar | Zapis na poziomie `basic` |
 |---|---|
-| Albumy | Utworzenie (bez `albumUsers`), zmiana nazwy i opisu, dodanie zdjęć **tylko do własnego, nieudostępnionego albumu**, usunięcie zdjęć z albumu |
+| Albumy | Utworzenie (bez `albumUsers`), zmiana nazwy i opisu, dodanie i usunięcie zdjęć z albumu |
 | Zdjęcia | Zmiana opisu, daty, miejsca, oceny, ulubionych, widoczności (tylko `timeline` i `archive`), przeniesienie do kosza |
 | Kosz | Przywrócenie |
 | Duplikaty | Rozwiązanie grupy, odrzucenie grupy |
@@ -111,7 +136,7 @@ Każda inna operacja jest zabroniona. Zapis ma też listę dozwolonych pól w tr
 - **Dodatkowo `credentials`:** `POST /auth/change-password`, `POST`, `PUT` i `DELETE /auth/pin-code`, `PATCH /users/me` tylko z polem `email`.
 - **Dodatkowo `keys`:** `POST /api-keys` i odczyt listy kluczy. Usługa dodaje do nazwy przedrostek `[SUDO]`.
   Dozwolone uprawnienia nowego klucza: `asset.read`, `asset.view`, `asset.download`, `asset.upload`, `asset.statistics`,
-  `album.read`, `timeline.read`, `tag.read`, `server.about`, `user.read`.
+  `album.create`, `album.read`, `albumAsset.create`, `timeline.read`, `tag.read`, `server.about`, `user.read`.
 - **Zabronione na każdym poziomie:** administracja, udostępnianie, linki, partnerzy, workflow, wtyczki, folder zablokowany, sesje, passkey,
   zmiana i rotacja istniejących kluczy, usuwanie całych albumów, łączenie osób (nieodwracalne), zmiana powiadomień,
   wysyłanie plików (`POST /assets`, `/uploads`), ponieważ ich pola omijają kontrolę treści.
@@ -134,9 +159,10 @@ Zasady są w `testing.md`. Najważniejsze scenariusze:
 | Rola | Operator otwiera przypisane konto | Obca osoba, zły poziom, własne konto, konto administratora, dwa starty z jednego logowania |
 | Poziomy | Każdy poziom wykonuje swoją operację | Każda operacja dodatkowa na każdym z trzech pozostałych poziomów |
 | Czas | Przedłużenie do limitu | Po czasie, ponad limit, dwa przedłużenia naraz, koniec w trakcie wysyłania powiadomienia, pobieranie przerwane na końcu |
-| Powiadomienia | Właściciel dostaje treść z powodem | Błąd Immich blokuje operację, próba usunięcia powiadomienia |
+| Powiadomienia | Właściciel dostaje treść z powodem, jeden z dwóch kanałów działa | Błąd dzwonka lub wszystkich kanałów, próba usunięcia powiadomienia, zmiana preferencji, wyciek adresów Apprise |
+| Zgoda | Zgoda otwiera sesję, tryb bez zgody, unieważnienie w trakcie pobierania | Odmowa, brak odpowiedzi, stary lub cudzy link, samo otwarcie linku, czwarta prośba, próba w czasie blokady |
 | CSRF | Własna strona | Obcy `Origin`, brak `Origin`, `null` |
-| Obejścia | Zwykła ścieżka | Kodowanie, wielkość liter, podwójne klucze JSON, `albumUsers`, `locked`, `hidden`, album operatora, album z linkiem, dodatkowe nagłówki |
+| Obejścia | Zwykła ścieżka | Kodowanie, wielkość liter, podwójne klucze JSON, `albumUsers`, `locked`, `hidden`, dodatkowe nagłówki |
 | Wygląd | Pasek po zmianie podstrony | Zmieniony HTML, zablokowany skrypt lub styl |
 | Sekrety | Dziennik ma komplet pól | Brak kluczy w dzienniku, błędach, HTML i nagłówkach |
 
@@ -145,7 +171,7 @@ Zasady są w `testing.md`. Najważniejsze scenariusze:
 | Etap | Wynik | Bramka |
 |---|---|---|
 | 1. Polityka, sesje, konfiguracja | Moduły, testy, dokładna lista odczytów i uprawnień kluczy w `docs/` | Pokrycie 90% |
-| 2. Logowanie, proxy, powiadomienia | Działająca usługa bez wyglądu | Runda 1: `/security-review` i `/code-review` |
+| 2. Logowanie, proxy, powiadomienia, zgoda, skan OWASP ZAP | Działająca usługa bez wyglądu | Runda 1: `/security-review`, `/code-review` i [OWASP](owasp.md) |
 | 3. Wygląd | Tryb matrix, testy Playwright | Runda 2 |
 | 4. Kubernetes | Manifesty, NetworkPolicy, brak tokenu konta usługi, obraz bez root i tylko do odczytu, limity, instrukcja kluczy | Runda 3 |
 | 5. Próba z Authentik | Test na Twoim środowisku | Osobna zgoda na wdrożenie |
@@ -154,8 +180,8 @@ Zasady są w `testing.md`. Najważniejsze scenariusze:
 
 - Kto odczyta Secret, ma dostęp do wszystkich skonfigurowanych kont. Kontrolą jest dostęp do namespace i szyfrowanie etcd.
 - Na poziomie `credentials` operator, który zna nowe hasło, może wejść na konto po końcu sesji. To wynika z istoty tego poziomu.
-- Wystawiony klucz API działa do ręcznego usunięcia. Właściciel dostaje powiadomienie z jego nazwą.
-- Właściciel nietechniczny może nie zauważyć dzwonka w Immich. Zmiana hasła dodatkowo go wylogowuje.
+- Dwa ryzyka zaakceptowane: album udostępniony i wystawione klucze API. Opis jest w [accepted-risks.md](accepted-risks.md).
+- Apprise potwierdza wysłanie wiadomości, a nie jej przeczytanie. Przy `requireConsent: false` właściciel może jej nie zauważyć.
 - Operator może w trakcie sesji pobrać wszystkie zdjęcia. Widzi też zdjęcia, które inni udostępnili właścicielowi. Dziennik to pokaże, ale nie zapobiegnie.
 - Pasek chroni uczciwego operatora przed pomyłką. Nie jest zabezpieczeniem przed operatorem, który sam zmieni stronę w przeglądarce.
 - Odebranie roli wymaga zmiany Secret i restartu usługi. Restart kończy wszystkie sesje. Konto operatora wyłączone w Immich zachowuje trwającą sesję.
