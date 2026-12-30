@@ -10,5 +10,7 @@ In both modes the message contains a link that can end the access.
 36. Opening the link changes nothing. A change needs a button and a `POST` with the correct `Origin`, because messengers open links for previews.
 37. Revocation ends the session at once and aborts open responses. After a refusal or revocation, block new sessions of this operator for
     this target for 24 hours.
+40. Only the target can remove this block early, after a login on the sudo host (INV-5). The link cannot do it, and the operator cannot do it.
+    Removal opens no session and does not reset the request limit. Notify the target and log the removal.
 38. With `requireConsent: true`, no session starts and no extension applies before approval. A request is valid for 10 minutes. Allow at most
     3 requests per hour for each operator and target. Before approval, use the target's key only to check the key and read the Apprise settings.

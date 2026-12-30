@@ -84,6 +84,9 @@ Przełącznik `requireConsent` działa dla całej usługi:
 - Samo otwarcie linku nic nie zmienia, ponieważ komunikatory otwierają linki, aby pokazać podgląd.
 - Link jest tylko w wiadomości Apprise. Dzwonek zawiera informację bez linku, bo operator może go zobaczyć w sudo.
 - „Odmów” i „Zakończ dostęp” blokują tego operatora dla tego konta na 24 godziny. Restart usługi usuwa tę blokadę.
+- **Pomyłka:** właściciel może usunąć blokadę wcześniej. Loguje się na domenie sudo swoim kontem Immich i naciska „Odblokuj” przy nazwie
+  operatora. Strona po „Odmów” i „Zakończ dostęp” podaje tę instrukcję. Sam link nie wystarcza.
+- Odblokowanie nie otwiera sesji. Operator musi wysłać nową prośbę. Właściciel dostaje wiadomość o odblokowaniu.
 - Operator może wysłać najwyżej 3 prośby na godzinę.
 - Kto ma link, ten decyduje. Właściciel nie może go przekazywać dalej.
 - Unieważnienie nie usuwa kluczy API wystawionych na poziomie `keys`.
@@ -160,7 +163,7 @@ Zasady są w `testing.md`. Najważniejsze scenariusze:
 | Poziomy | Każdy poziom wykonuje swoją operację | Każda operacja dodatkowa na każdym z trzech pozostałych poziomów |
 | Czas | Przedłużenie do limitu | Po czasie, ponad limit, dwa przedłużenia naraz, koniec w trakcie wysyłania powiadomienia, pobieranie przerwane na końcu |
 | Powiadomienia | Właściciel dostaje treść z powodem, jeden z dwóch kanałów działa | Błąd dzwonka lub wszystkich kanałów, próba usunięcia powiadomienia, zmiana preferencji, wyciek adresów Apprise |
-| Zgoda | Zgoda otwiera sesję, tryb bez zgody, unieważnienie w trakcie pobierania | Odmowa, brak odpowiedzi, stary lub cudzy link, samo otwarcie linku, czwarta prośba, próba w czasie blokady |
+| Zgoda | Zgoda otwiera sesję, tryb bez zgody, unieważnienie w trakcie pobierania, odblokowanie po pomyłce | Odblokowanie przez operatora, przez link lub przez inną osobę, odmowa, brak odpowiedzi, stary lub cudzy link, samo otwarcie linku, czwarta prośba, próba w czasie blokady |
 | CSRF | Własna strona | Obcy `Origin`, brak `Origin`, `null` |
 | Obejścia | Zwykła ścieżka | Kodowanie, wielkość liter, podwójne klucze JSON, `albumUsers`, `locked`, `hidden`, dodatkowe nagłówki |
 | Wygląd | Pasek po zmianie podstrony | Zmieniony HTML, zablokowany skrypt lub styl |

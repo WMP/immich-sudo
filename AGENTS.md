@@ -28,4 +28,4 @@ Invariants: a change that breaks one is wrong, even if the tests pass. The numbe
 | [appearance](docs/invariants/appearance.md) | HTML injection, style, bar, title, timer | 17-19 |
 | [secrets-and-log](docs/invariants/secrets-and-log.md) | API keys, Kubernetes, audit log | 20-22 |
 | [notifications](docs/invariants/notifications.md) | Messages to the target | 26-28, 33, 39 |
-| [consent-and-revocation](docs/invariants/consent-and-revocation.md) | Approval, links in messages, ending access | 34-38 |
+| [consent-and-revocation](docs/invariants/consent-and-revocation.md) | Approval, links in messages, ending access, the 24-hour block | 34-38, 40 |

@@ -20,7 +20,7 @@ References: OWASP Top 10:2025, OWASP API Security Top 10:2023, OWASP ASVS 5.0.0.
 
 | Risk | Rule | Required tests |
 |---|---|---|
-| A01 Broken Access Control | INV-3, 6, 9-12, 23-25, 37, 38 | Each operation on each wrong level, wrong target, revoked role, after revocation |
+| A01 Broken Access Control | INV-3, 6, 9-12, 23-25, 37, 38, 40 | Each operation on each wrong level, wrong target, revoked role, after revocation |
 | A02 Security Misconfiguration | INV-2, 15, 16, 21 | Each invalid configuration stops the start, security headers on each response |
 | A03 Software Supply Chain Failures | No runtime dependencies, images pinned by digest | Image and secret scan |
 | A04 Cryptographic Failures | INV-13, 20, 35 | Cookie flags, token length, only the token hash in memory |
