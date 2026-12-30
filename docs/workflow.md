@@ -2,7 +2,7 @@
 
 - Smallest amount of code. Node standard library, no runtime dependencies, one service.
 - Do not deploy without explicit approval from the owner.
-- Text for users is in Polish. Code, comments and documentation are in English. The plan and the accepted risks are in Polish for the owner.
+- Everything in the repository is in English, except the translation files. Text for users is translated into all Immich languages: [i18n.md](i18n.md).
 - The repository is public. Never commit real domains, user IDs, names or keys.
 
 ## Security gates before release

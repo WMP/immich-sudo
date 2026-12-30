@@ -1,34 +1,34 @@
-# Ryzyka zaakceptowane przez właściciela projektu
+# Risks accepted by the project owner
 
-Decyzja: 2026-12-30. Nie zgłaszaj tych punktów ponownie jako błędów i nie dodawaj dla nich blokad bez nowej decyzji.
+Decision: 2026-12-30. Do not report these points again as defects, and do not add blocks for them without a new decision.
 
-- **Pomocnik** (w kodzie `operator`): osoba, która pomaga, np. wnuczek.
-- **Osoba wspierana** (w kodzie `target`): osoba, której konto jest obsługiwane, np. babcia.
+- **Operator:** the person who helps, for example a grandchild.
+- **Target:** the person who gets help and owns the account, for example a grandparent.
 
-## R1. Album udostępniony (audyt 1, B1)
+## R1. Shared album (audit 1, B1)
 
-**Co może się stać:** pomocnik na swoim koncie tworzy album i daje osobie wspieranej prawo dodawania zdjęć. Potem w sudo dodaje do niego jej
-zdjęcia. Po sesji nadal je widzi. Tak samo działa album osoby wspieranej, który jest już udostępniony lub ma publiczny link.
+**What can happen:** the operator creates an album in their own account and lets the target add photos to it. Then, in sudo, the operator adds the
+target's photos to this album. After the session, the operator still sees them. The same applies to an album of the target that is already
+shared or has a public link.
 
-**Skutek:** dostęp do wybranych zdjęć trwa po końcu sesji, do usunięcia ich z albumu.
+**Effect:** access to the selected photos continues after the session, until somebody removes them from the album.
 
-**Dlaczego akceptujemy:** pomocnik jest osobą zaufaną i w czasie sesji może pobrać te same zdjęcia. Praca z albumami rodzinnymi jest potrzebna.
+**Why it is accepted:** the operator is a trusted person and can download the same photos during the session. Work with family albums is necessary.
 
-**Co nadal chroni:** rola, powód, powiadomienie, link do unieważnienia i dziennik. Sudo nie tworzy nowych udostępnień: linków,
-partnerów ani członków albumu.
+**What still protects:** role, reason, message, revocation link and log. Sudo does not create new sharing: no links, partners or album members.
 
-**Jak cofnąć:** osoba wspierana usuwa zdjęcia z albumu lub opuszcza album.
+**How to undo it:** the target removes the photos from the album or leaves the album.
 
-## R2. Klucz API wystawiony na poziomie `keys` (audyt 1, B2)
+## R2. API key issued on level `keys` (audit 1, B2)
 
-**Co może się stać:** pomocnik wystawia klucz API do konta osoby wspieranej. Klucz łączy się z Immich bezpośrednio. Nie obowiązują go blokady,
-limit czasu, unieważnienie sudo ani dziennik tej usługi. Klucz może czytać zdjęcia, a z `album.create` także je udostępnić.
+**What can happen:** the operator issues an API key for the target's account. The key connects directly to Immich. The blocks, the time limit,
+revocation and the log of this gateway do not apply to it. The key can read photos, and with `album.create` it can also share them.
 
-**Skutek:** dostęp trwa, aż ktoś usunie klucz. Klucze Immich nie mają terminu ważności.
+**Effect:** access continues until somebody deletes the key. Immich keys never expire.
 
-**Dlaczego akceptujemy:** do tego służy osobny poziom `keys`. Administrator nadaje go świadomie, tylko wybranym osobom.
+**Why it is accepted:** the separate level `keys` exists for this purpose. The administrator gives it deliberately, only to selected persons.
 
-**Co nadal chroni:** klucz nie może mieć uprawnień `all`, tworzenia kluczy, usuwania, zmiany danych konta, linków publicznych ani partnerów.
-Osoba wspierana dostaje powiadomienie z nazwą i uprawnieniami klucza.
+**What still protects:** the key cannot have `all`, key creation, deletion, account changes, public links or partners. The target gets a message
+with the name and permissions of the key.
 
-**Jak cofnąć:** osoba wspierana usuwa klucz w ustawieniach konta. **Link unieważniający sudo nie usuwa wystawionych kluczy.**
+**How to undo it:** the target deletes the key in the account settings. **The sudo revocation link does not delete issued keys.**

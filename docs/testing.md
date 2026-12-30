@@ -28,7 +28,7 @@ Automated tests are part of each change. A change without its tests is not compl
   and `--test-coverage-functions` limits. Do not add a coverage library.
 - Do not exclude product files or add ignore comments to reach the limit.
 - Coverage is a lower limit, not proof. The allowlist, roles, expiry and blocked operations need a test for each rule.
-- Coverage does not include the browser script. Playwright tests must cover its behavior: bar, title, timer, "Wróć", navigation and failed injection.
+- Coverage does not include the browser script. Playwright tests must cover its behavior: bar, title, timer, "Return", navigation and failed injection.
 
 ## Test environment
 

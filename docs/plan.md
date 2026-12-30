@@ -1,194 +1,206 @@
-# Szczegółowy plan immich-sudo
+# Detailed plan of immich-sudo
 
-Stan: zatwierdzony 2026-12-30, po audycie bezpieczeństwa ([wyniki](security-audit-1.md)). Wdrożenie wymaga osobnej zgody. Niezmienniki `[INV-n]` są w katalogu `invariants/`.
+Status: approved on 2026-12-30, after the design audit ([results](security-audit-1.md)). Deployment needs a separate approval.
+Invariants `[INV-n]` are in `invariants/`.
 
-## 1. Cel
+## 1. Purpose
 
-Osoba zaufana („operator”, np. wnuczek) pracuje przez ograniczony czas na koncie innej osoby („właściciel”, np. babcia), która potrzebuje pomocy.
-Właściciel dostaje powiadomienie. Dziennik zapisuje, kto, na czyim koncie, dlaczego i co zrobił.
+A trusted person works for a limited time in the account of another person who needs help. That person gets a notification.
+The log records who acted, in which account, why, and what they did.
 
-## 2. Poziomy
+- **Operator:** the person who helps, for example a grandchild.
+- **Target:** the person who gets help, for example a grandparent. The target owns the account and the photos.
 
-Każdy poziom to **poziom podstawowy i dokładnie jedno dodatkowe uprawnienie**. Poziomy nie sumują się. Operator, który ma wystawić
-klucz, nie dostaje przy okazji prawa do trwałego usuwania.
+## 2. Levels
 
-| Poziom | Co dodaje | Klucz Immich | Maks. czas łącznie |
+Each level is **`basic` plus exactly one extra capability**. Levels do not add up. An operator who must issue a key does not also get
+the right to delete permanently.
+
+| Level | Adds | Immich key | Maximum total time |
 |---|---|---|---|
-| `basic` | Duplikaty, albumy, opisy, daty, tagi, osoby, stosy, kosz i przywracanie | `basic` | 240 min |
-| `delete` | Trwałe usuwanie zdjęć i opróżnianie kosza | `basic` | 120 min |
-| `credentials` | Zmiana hasła, PIN i adresu e-mail | `credentials` | 60 min |
-| `keys` | Wystawienie klucza API z ograniczoną listą uprawnień | `keys` | 60 min |
+| `basic` | Duplicates, albums, descriptions, dates, tags, people, stacks, trash and restore | `basic` | 240 min |
+| `delete` | Permanent deletion of photos and emptying the trash | `basic` | 120 min |
+| `credentials` | Change of password, PIN and email | `credentials` | 60 min |
+| `keys` | Creation of an API key with a limited list of permissions | `keys` | 60 min |
 
-- Rola określa poziomy dla każdej pary operator i właściciel. Brak wpisu oznacza brak dostępu.
-- Właściciel tworzy osobny klucz dla każdego typu z kolumny „Klucz Immich”. Bez klucza dany poziom jest niedostępny.
-- Zmiana poziomu wymaga zakończenia sesji, nowego logowania i nowego powodu.
+- The role gives the levels for each pair of operator and target. No entry means no access.
+- The target creates a separate key for each type in the column "Immich key". Without the key, the level is not available.
+- A change of level needs the end of the session, a new login and a new reason.
 
-### Ograniczenia poziomów, które wynikają z Immich
+### Limits that come from Immich
 
-- **`credentials`:** zmiana hasła wymaga obecnego hasła. Usługa nie resetuje zapomnianego hasła. Robi to administrator w Immich.
-  Do resetu usługa potrzebowałaby klucza administratora, który daje władzę nad wszystkimi kontami.
-- **`credentials`:** zmiana hasła wylogowuje właściciela ze wszystkich urządzeń. Pasek pokazuje to ostrzeżenie.
-- **`credentials`:** zmiana e-maila jest zabroniona, gdy OAuth jest włączony, a konto właściciela nie jest z nim połączone. Immich łączy konta
-  OAuth po adresie e-mail, więc taka zmiana pozwala przejąć konto bez hasła.
-- **`credentials`:** właściciel z tym poziomem nie może być operatorem. Inaczej przejęcie jego konta otwiera też konta jego podopiecznych.
-- **`credentials`:** PIN można zmienić lub usunąć, ale nie ustawić po raz pierwszy. Immich nie pokazuje stanu PIN kluczowi z ograniczeniami.
-- **`credentials`:** po 5 błędnych hasłach lub PIN usługa kończy sesję.
-- **`credentials`:** passkey i połączenia OAuth nie są dostępne, ponieważ Immich wymaga do nich sesji lub klucza `all`.
-- **`keys`:** klucze Immich nie mają terminu ważności i działają poza usługą. Dlatego wolno nadać tylko uprawnienia z listy w punkcie 6.
-- **`delete`:** Immich nie odróżnia kosza od trwałego usuwania w uprawnieniach klucza. Granicę wymusza tylko usługa.
+- **`credentials`:** a password change needs the current password. The gateway does not reset a forgotten password. The administrator does
+  that in Immich. For a reset, the gateway would need an admin key with power over all accounts.
+- **`credentials`:** a password change logs the target out on all devices. The bar shows this warning.
+- **`credentials`:** an email change is refused when OAuth is enabled and the target's account is not linked to it. Immich links OAuth
+  accounts by email, so such a change permits a takeover without a password.
+- **`credentials`:** a target with this level cannot be an operator. Otherwise a takeover of that account also opens other accounts.
+- **`credentials`:** a PIN can be changed or removed, but not set for the first time. Immich does not show the PIN state to a limited key.
+- **`credentials`:** after 5 wrong passwords or PINs, the gateway ends the session.
+- **`credentials`:** passkeys and OAuth links are not available, because Immich needs a session or an `all` key for them.
+- **`keys`:** Immich keys never expire and work outside the gateway. So a new key can have only the permissions listed in section 6.
+- **`delete`:** Immich key permissions do not separate the trash from permanent deletion. Only the gateway enforces this limit.
 
-## 3. Przebieg
+## 3. Flow
 
-1. Operator otwiera domenę sudo i loguje się hasłem lub przez OAuth. Usługa używa do tego Immich.
-   Do adresu OAuth dodaje `prompt=login`. Liczba prób logowania jest ograniczona dla adresu IP i dla konta.
-2. Usługa odczytuje ID operatora, a potem kończy sesję w Immich i usuwa jej token z pamięci.
-3. Operator wybiera osobę i poziom z listy swoich ról, wpisuje powód (10-200 znaków) i czas: 30, 60, 120 lub 240 minut. Domyślnie 30.
-   Na formularz ma 10 minut od logowania. Jedno logowanie wystarcza na jedną sesję sudo.
-4. Usługa sprawdza kolejno: rolę, wersję Immich, kosz (włączony, co najmniej 14 dni; nie dotyczy `delete`),
-   klucz (właściciel, uprawnienia, brak administratora), możliwość wstrzyknięcia wyglądu, kanał Apprise właściciela.
-5. Usługa wysyła powiadomienie z linkiem. Przy `requireConsent: true` czeka na zgodę do 10 minut. Przy `false` od razu otwiera sesję.
-6. Operator pracuje. Pasek pokazuje osobę, poziom, czas i przyciski „Przedłuż” oraz „Wróć”.
-7. „Przedłuż” dodaje 30 minut, do limitu z tabeli. Usługa ponownie sprawdza rolę i klucz oraz wysyła powiadomienie.
-   Przy `requireConsent: true` potrzebna jest nowa zgoda. Bez niej sesja kończy się w dotychczasowym czasie.
-8. Po czasie, po „Wróć” lub po unieważnieniu przez właściciela usługa przerywa otwarte połączenia, czyści dane przeglądarki i wysyła podsumowanie: ile zdjęć trafiło do kosza.
+1. The operator opens the sudo host and logs in with a password or OAuth. The gateway uses Immich for this. It adds `prompt=login` to the
+   OAuth address. Login attempts are limited for each IP address and account.
+2. The gateway reads the operator's ID, then ends the Immich session and removes its token from memory.
+3. The operator selects a person and level from their roles, enters a reason (10-200 characters) and a time: 30, 60, 120 or 240 minutes.
+   The default is 30. The form is valid for 10 minutes after login. One login is sufficient for one sudo session.
+4. The gateway checks in this order: role, Immich version, trash (enabled, at least 14 days; not for `delete`), key (owner, permissions,
+   not an admin), injection of the appearance, Apprise channel of the target.
+5. The gateway sends a message with a link. With `requireConsent: true` it waits up to 10 minutes for approval. With `false` it opens the
+   session at once.
+6. The operator works. The bar shows the person, level, time, and the buttons "Extend" and "Return".
+7. "Extend" adds 30 minutes, up to the limit in the table. The gateway checks the role and key again and sends a message.
+   With `requireConsent: true` a new approval is necessary. Without it, the session ends at the original time.
+8. After the time, after "Return" or after revocation by the target, the gateway aborts open connections, clears the browser data and sends
+   a summary: how many photos went to the trash.
 
-Błąd w dowolnym kroku oznacza odmowę.
+An error in any step means refusal.
 
-## 4. Powiadomienia
+## 4. Notifications
 
-| Zdarzenie | Kiedy |
+| Event | When |
 |---|---|
-| Start i przedłużenie: nazwa, e-mail i ID operatora, poziom, powód, koniec | Przed otwarciem lub przedłużeniem |
-| Koniec: liczba zdjęć przeniesionych do kosza | Po sesji. Błąd nie wstrzymuje zakończenia |
-| Trwałe usunięcie lub opróżnienie kosza | Przed operacją |
-| Zmiana hasła, PIN lub adresu e-mail | Przed operacją |
-| Wystawienie klucza: nazwa i uprawnienia | Przed operacją |
+| Start and extension: name, email and ID of the operator, level, reason, end time | Before the session opens or is extended |
+| End: number of photos moved to the trash | After the session. An error does not delay the end |
+| Permanent deletion or emptying the trash | Before the operation |
+| Change of password, PIN or email | Before the operation |
+| Creation of a key: name and permissions | Before the operation |
 
-- Każde powiadomienie idzie dwoma drogami: do dzwonka w Immich i na urządzenia właściciela przez **Apprise**, np. telefon, e-mail, Telegram.
-- Usługa używa kanałów, które właściciel ustawił w Immich 4.0 (Ustawienia konta, Apprise). Nie ma osobnej listy kanałów.
-- Właściciel bez działającego kanału Apprise nie może być obsługiwany przez sudo. Wystarczy, że zadziała jeden z jego kanałów.
-- Jeśli dzwonek lub wszystkie kanały zawiodą, usługa nie wykonuje operacji (poza zakończeniem sesji).
-- Powiadomienie tworzy osobny klucz konta administratora z jednym uprawnieniem `notification.create`.
-- Operator nie może oznaczyć powiadomienia jako przeczytane ani go usunąć, na żadnym poziomie.
-- Operator nie widzi w sudo adresów Apprise właściciela, ponieważ często zawierają tokeny.
+- Each message goes two ways: to the bell in Immich, and to the target's devices through **Apprise** (phone, email, Telegram and others).
+- The gateway uses the channels that the target set in Immich 4.0 (account settings, Apprise). It has no channel list of its own.
+- A target without a working Apprise channel cannot be helped through sudo. One working channel is sufficient.
+- If the bell or all channels fail, the gateway does not do the operation (except the end of a session).
+- A separate admin key with only `notification.create` creates the bell message.
+- The operator cannot mark a message as read or delete it, on any level.
+- The operator does not see the target's Apprise addresses, because they often contain tokens.
 
-### Zgoda i unieważnienie
+### Consent and revocation
 
-Przełącznik `requireConsent` działa dla całej usługi:
+The setting `requireConsent` applies to the whole gateway:
 
-| Wartość | Co dostaje właściciel | Kiedy zaczyna się sesja |
+| Value | What the target gets | When the session starts |
 |---|---|---|
-| `true` (domyślnie) | „Wnuczek prosi o dostęp” i link | Po naciśnięciu „Zezwól” |
-| `false` | „Wnuczek uzyskał dostęp” i link | Od razu |
+| `true` (default) | "... asks for access" and a link | After "Allow" |
+| `false` | "... got access" and a link | At once |
 
-- Link otwiera prostą stronę: kto, poziom, powód, czas i przyciski „Zezwól” i „Odmów” lub „Zakończ dostęp”. Logowanie nie jest potrzebne.
-- Samo otwarcie linku nic nie zmienia, ponieważ komunikatory otwierają linki, aby pokazać podgląd.
-- Link jest tylko w wiadomości Apprise. Dzwonek zawiera informację bez linku, bo operator może go zobaczyć w sudo.
-- „Odmów” i „Zakończ dostęp” blokują tego operatora dla tego konta na 24 godziny. Restart usługi usuwa tę blokadę.
-- **Pomyłka:** właściciel może usunąć blokadę wcześniej. Loguje się na domenie sudo swoim kontem Immich i naciska „Odblokuj” przy nazwie
-  operatora. Strona po „Odmów” i „Zakończ dostęp” podaje tę instrukcję. Sam link nie wystarcza.
-- Odblokowanie nie otwiera sesji. Operator musi wysłać nową prośbę. Właściciel dostaje wiadomość o odblokowaniu.
-- Operator może wysłać najwyżej 3 prośby na godzinę.
-- Kto ma link, ten decyduje. Właściciel nie może go przekazywać dalej.
-- Unieważnienie nie usuwa kluczy API wystawionych na poziomie `keys`.
+- The link opens a simple page: who, level, reason, time, and the buttons "Allow" and "Refuse", or "End access". No login is necessary.
+- Opening the link changes nothing, because messengers open links to show a preview.
+- The link is only in the Apprise message. The bell has the information without the link, because the operator can see the bell in sudo.
+- "Refuse" and "End access" block this operator for this account for 24 hours. A restart of the gateway removes the block.
+- **Mistake:** the target can remove the block early. The target logs in on the sudo host with their own Immich account and presses "Unblock"
+  next to the operator's name. The page shows this instruction after "Refuse" and "End access". The link alone is not sufficient.
+- Unblocking does not open a session. The operator must send a new request. The target gets a message about the removal.
+- An operator can send at most 3 requests per hour.
+- The person who has the link decides. The target must not forward it.
+- Revocation does not delete API keys that were issued on level `keys`.
 
-## 5. Budowa
+## 5. Structure
 
-Jeden proces Node 22, bez zależności, jedna replika. Stan jest tylko w pamięci.
+One Node 22 process, no dependencies, one replica. State is only in memory.
 
-| Plik | Odpowiada za |
+| File | Responsible for |
 |---|---|
-| `src/config.mjs` | Odczyt i kontrola pliku z Secret. Błąd zatrzymuje start |
-| `src/policy.mjs` | Lista operacji: metoda, ścieżka, poziomy, dozwolone pola, powiadomienie |
-| `src/sessions.mjs` | Logowanie, sesje sudo, czas, przedłużenie |
-| `src/immich.mjs` | Wywołania Immich: logowanie, wersja, klucz, dzwonek |
-| `src/consent.mjs` | Apprise, linki, zgoda, odmowa, unieważnienie |
-| `src/server.mjs` | HTTP, CSRF, proxy, nagłówki, wstrzyknięcie, dziennik |
-| `public/` | Strona startowa, styl i skrypt matrixa |
-| `test/` | Testy, fałszywy Immich, testy Playwright |
-| `k8s/` | Manifesty bez prawdziwych wartości |
+| `src/config.mjs` | Reads and checks the file from the Secret. An error stops the start |
+| `src/policy.mjs` | List of operations: method, path, levels, allowed fields, notification |
+| `src/sessions.mjs` | Login, sudo sessions, time, extension |
+| `src/immich.mjs` | Calls to Immich: login, version, key, bell |
+| `src/consent.mjs` | Apprise, links, approval, refusal, revocation |
+| `src/server.mjs` | HTTP, CSRF, proxy, headers, injection, log |
+| `public/` | Start page, consent page, matrix style and script |
+| `i18n/` | One translation file for each Immich language, see [i18n.md](i18n.md) |
+| `test/` | Tests, fake Immich, Playwright tests |
+| `k8s/` | Manifests without real values |
 
-### Konfiguracja (jeden plik w Kubernetes Secret)
+### Configuration (one file in a Kubernetes Secret)
 
 ```json
 {
   "publicOrigin": "https://sudo.example.com",
   "immichUrl": "http://immich-server:2283",
-  "notifyKey": "<klucz z notification.create>",
+  "notifyKey": "<key with notification.create>",
   "requireConsent": true,
+  "language": "en",
   "apprise": { "url": "http://apprise:8000", "configId": "", "username": "", "password": "" },
-  "operators": { "<ID operatora>": { "<ID właściciela>": ["basic", "delete"] } },
-  "targets": { "<ID właściciela>": { "basic": "<klucz>", "credentials": "<klucz>", "keys": "<klucz>" } }
+  "operators": { "<operator ID>": { "<target ID>": ["basic", "delete"] } },
+  "targets": { "<target ID>": { "basic": "<key>", "credentials": "<key>", "keys": "<key>" } }
 }
 ```
 
-## 6. Lista operacji
+## 6. List of operations
 
-Każda inna operacja jest zabroniona. Zapis ma też listę dozwolonych pól w treści. Usługa buduje treść od nowa z tych pól.
+Every other operation is refused. A write also has a list of allowed body fields. The gateway builds the body again from these fields.
 
-| Obszar | Zapis na poziomie `basic` |
+| Area | Writes on level `basic` |
 |---|---|
-| Albumy | Utworzenie (bez `albumUsers`), zmiana nazwy i opisu, dodanie i usunięcie zdjęć z albumu |
-| Zdjęcia | Zmiana opisu, daty, miejsca, oceny, ulubionych, widoczności (tylko `timeline` i `archive`), przeniesienie do kosza |
-| Kosz | Przywrócenie |
-| Duplikaty | Rozwiązanie grupy, odrzucenie grupy |
-| Stosy i tagi | Utworzenie, zmiana, przypisanie, rozłączenie |
-| Osoby | Nazwa, ukrycie, przypisanie twarzy (bez pola `userId`) |
-| Wyszukiwanie i pobieranie | Zapytania `POST`, które tylko czytają dane |
+| Albums | Create (without `albumUsers`), change name and description, add and remove photos |
+| Photos | Change description, date, place, rating, favorite, visibility (only `timeline` and `archive`), move to the trash |
+| Trash | Restore |
+| Duplicates | Resolve a group, dismiss a group |
+| Stacks and tags | Create, change, assign, remove the assignment |
+| People | Name, hide, assign faces (without `userId`) |
+| Search and download | `POST` requests that only read data |
 
-- **Dodatkowo `delete`:** `DELETE /assets` z `force` oraz `POST /trash/empty`.
-- **Dodatkowo `credentials`:** `POST /auth/change-password`, `PUT` i `DELETE /auth/pin-code`, `PATCH /users/me` tylko z polami `email` i `name`
-  (formularz Immich zawsze wysyła oba).
-- **Dodatkowo `keys`:** `POST /api-keys` i odczyt listy kluczy. Usługa dodaje do nazwy przedrostek `[SUDO]`.
-  Dozwolone uprawnienia nowego klucza: `asset.read`, `asset.view`, `asset.download`, `asset.upload`, `asset.statistics`,
+- **Also on `delete`:** `DELETE /assets` with `force`, and `POST /trash/empty`.
+- **Also on `credentials`:** `POST /auth/change-password`, `PUT` and `DELETE /auth/pin-code`, `PATCH /users/me` with only `email` and `name`
+  (the Immich form always sends both).
+- **Also on `keys`:** `POST /api-keys` and reading the list of keys. The gateway adds the prefix `[SUDO]` to the name.
+  Permissions that a new key can have: `asset.read`, `asset.view`, `asset.download`, `asset.upload`, `asset.statistics`,
   `album.create`, `album.read`, `albumAsset.create`, `timeline.read`, `tag.read`, `server.about`, `user.read`.
-- **Zabronione na każdym poziomie:** administracja, udostępnianie, linki, partnerzy, workflow, wtyczki, folder zablokowany, sesje, passkey,
-  zmiana i rotacja istniejących kluczy, usuwanie całych albumów, łączenie osób (nieodwracalne), zmiana powiadomień,
-  wysyłanie plików (`POST /assets`, `/uploads`), ponieważ ich pola omijają kontrolę treści.
-- **Odczyt:** lista konkretnych ścieżek i parametrów zapytania. Źródłem jest tabela `rules` w `src/policy.mjs`.
-  Dla sesji, passkey, linków publicznych, partnerów i (poza `keys`) kluczy usługa sama odpowiada `[]`.
-- Kosz wyłączony w Immich: usuwanie i rozwiązywanie duplikatów działa tylko na poziomie `delete`.
+- **Refused on every level:** administration, sharing, links, partners, workflows, plugins, the locked folder, sessions, passkeys, change and
+  rotation of existing keys, deletion of whole albums, merging people (irreversible), change of notifications, and
+  uploads (`POST /assets`, `/uploads`), because their fields bypass the body check.
+- **Reads:** a list of exact paths and query parameters. The source is the table `rules` in `src/policy.mjs`.
+  For sessions, passkeys, public links, partners and (except on `keys`) keys, the gateway itself answers `[]`.
+- Trash disabled in Immich: deletion and duplicate resolution work only on level `delete`.
 
-## 7. Wygląd
+## 7. Appearance
 
-- Pasek i tło są poza elementem `body`, więc zmiana podstrony ich nie usuwa.
-- Tło: animacja znaków na `canvas`. Zdjęcia pozostają czytelne i bez filtrów. Przy `prefers-reduced-motion` animacja nie działa.
-- Skrypt ustawia flagę `immich_is_authenticated` dopiero, gdy pasek, tytuł i styl działają. Bez niej interfejs się nie zaloguje.
+- The bar and background are outside `body`, so a page change does not remove them.
+- Background: animated characters on a `canvas`. Photos stay readable and have no filters. With `prefers-reduced-motion` there is no animation.
+- The script sets the flag `immich_is_authenticated` only when the bar, title and style work. Without the flag, the UI does not log in.
+- All text follows the browser language, in the same way as Immich.
 
-## 8. Testy
+## 8. Tests
 
-Zasady są w `testing.md`. Najważniejsze scenariusze:
+The rules are in `testing.md`. The most important scenarios:
 
-| Obszar | Pozytywny | Negatywny |
+| Area | Positive | Negative |
 |---|---|---|
-| Rola | Operator otwiera przypisane konto | Obca osoba, zły poziom, własne konto, konto administratora, dwa starty z jednego logowania |
-| Poziomy | Każdy poziom wykonuje swoją operację | Każda operacja dodatkowa na każdym z trzech pozostałych poziomów |
-| Czas | Przedłużenie do limitu | Po czasie, ponad limit, dwa przedłużenia naraz, koniec w trakcie wysyłania powiadomienia, pobieranie przerwane na końcu |
-| Powiadomienia | Właściciel dostaje treść z powodem, jeden z dwóch kanałów działa | Błąd dzwonka lub wszystkich kanałów, próba usunięcia powiadomienia, zmiana preferencji, wyciek adresów Apprise |
-| Zgoda | Zgoda otwiera sesję, tryb bez zgody, unieważnienie w trakcie pobierania, odblokowanie po pomyłce | Odblokowanie przez operatora, przez link lub przez inną osobę, odmowa, brak odpowiedzi, stary lub cudzy link, samo otwarcie linku, czwarta prośba, próba w czasie blokady |
-| CSRF | Własna strona | Obcy `Origin`, brak `Origin`, `null` |
-| Obejścia | Zwykła ścieżka | Kodowanie, wielkość liter, podwójne klucze JSON, `albumUsers`, `locked`, `hidden`, dodatkowe nagłówki |
-| Wygląd | Pasek po zmianie podstrony | Zmieniony HTML, zablokowany skrypt lub styl |
-| Sekrety | Dziennik ma komplet pól | Brak kluczy w dzienniku, błędach, HTML i nagłówkach |
+| Role | Operator opens an assigned account | Stranger, wrong level, own account, admin account, two starts from one login |
+| Levels | Each level does its operation | Each extra operation on each of the three other levels |
+| Time | Extension up to the limit | After the end, above the limit, two extensions at once, end while a message is sent, download aborted at the end |
+| Notifications | Target gets the reason, one of two channels works | Failure of the bell or of all channels, deletion of a message, change of preferences, leak of Apprise addresses |
+| Consent | Approval opens a session, mode without consent, revocation during a download, unblocking after a mistake | Unblocking by the operator, by link or by another person, refusal, no answer, old or foreign link, only opening the link, fourth request, request during a block |
+| CSRF | Own page | Foreign `Origin`, no `Origin`, `null` |
+| Bypasses | Normal path | Encoding, letter case, duplicate JSON keys, `albumUsers`, `locked`, `hidden`, extra headers |
+| Appearance | Bar after a page change | Changed HTML, blocked script or style |
+| Languages | Each Immich language has all texts | Missing text or placeholder, unknown language, HTML in a translation |
+| Secrets | The log has all fields | No keys in the log, errors, HTML and headers |
 
-## 9. Etapy
+## 9. Stages
 
-| Etap | Wynik | Bramka |
+| Stage | Result | Gate |
 |---|---|---|
-| 1. Polityka, sesje, konfiguracja | Moduły, testy, dokładna lista odczytów i uprawnień kluczy w `docs/` | Pokrycie 90% |
-| 2. Logowanie, proxy, powiadomienia, zgoda, skan OWASP ZAP | Działająca usługa bez wyglądu | Runda 1: `/security-review`, `/code-review` i [OWASP](owasp.md) |
-| 3. Wygląd | Tryb matrix, testy Playwright | Runda 2 |
-| 4. Kubernetes | Manifesty, NetworkPolicy, brak tokenu konta usługi, obraz bez root i tylko do odczytu, limity, instrukcja kluczy | Runda 3 |
-| 5. Próba z Authentik | Test na Twoim środowisku | Osobna zgoda na wdrożenie |
+| 1. Policy, sessions, configuration | Modules, tests, exact list of reads and key permissions | 90% coverage |
+| 2. Login, proxy, notifications, consent, OWASP ZAP scan | Working gateway without the appearance, English texts | Round 1: `/security-review`, `/code-review` and [OWASP](owasp.md) |
+| 3. Appearance and translations | Matrix mode, all languages, Playwright tests | Round 2 |
+| 4. Kubernetes | Manifests, NetworkPolicy, no service account token, image without root and read-only, limits, key instructions | Round 3 |
+| 5. Trial with Authentik | Test in the owner's environment | Separate approval for deployment |
 
-## 10. Ryzyka, które pozostają
+## 10. Remaining risks
 
-- Kto odczyta Secret, ma dostęp do wszystkich skonfigurowanych kont. Kontrolą jest dostęp do namespace i szyfrowanie etcd.
-- Na poziomie `credentials` operator, który zna nowe hasło, może wejść na konto po końcu sesji. To wynika z istoty tego poziomu.
-- Dwa ryzyka zaakceptowane: album udostępniony i wystawione klucze API. Opis jest w [accepted-risks.md](accepted-risks.md).
-- Apprise potwierdza wysłanie wiadomości, a nie jej przeczytanie. Przy `requireConsent: false` właściciel może jej nie zauważyć.
-- Operator może w trakcie sesji pobrać wszystkie zdjęcia. Widzi też zdjęcia, które inni udostępnili właścicielowi. Dziennik to pokaże, ale nie zapobiegnie.
-- Pasek chroni uczciwego operatora przed pomyłką. Nie jest zabezpieczeniem przed operatorem, który sam zmieni stronę w przeglądarce.
-- Odebranie roli wymaga zmiany Secret i restartu usługi. Restart kończy wszystkie sesje. Konto operatora wyłączone w Immich zachowuje trwającą sesję.
-- Immich łączy konta po adresie e-mail. Połącz konta operatorów z Authentik wcześniej i nie pozwól im samodzielnie zmieniać e-maila w Authentik.
-- Każda nowa wersja Immich wymaga powtórzenia próby. Usługa odmawia pracy z inną wersją niż v4.0.0.
+- A person who can read the Secret has access to all configured accounts. The controls are namespace access and etcd encryption.
+- On level `credentials`, an operator who knows the new password can enter the account after the session. This is inherent in the level.
+- Two accepted risks: shared albums and issued API keys. See [accepted-risks.md](accepted-risks.md).
+- Apprise confirms that a message was sent, not that it was read. With `requireConsent: false` the target may not notice it.
+- During a session, the operator can download all photos. The operator also sees photos that others share with the target. The log shows this
+  but does not prevent it.
+- The bar protects an honest operator from mistakes. It is not a control against an operator who changes the page in the browser.
+- Removal of a role needs a change of the Secret and a restart. A restart ends all sessions. An operator account that is disabled in Immich
+  keeps a running session.
+- Immich links accounts by email. Link the operator accounts to the identity provider in advance, and do not let operators change their own email there.
+- Each new Immich version needs a new probe. The gateway refuses to work with a version other than v4.0.0.
